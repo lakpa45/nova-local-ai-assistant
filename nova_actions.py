@@ -138,8 +138,8 @@ class ActionExecutor:
         if action.action in self.prompts:
             return self.prompts[action.action](action.target)
         if action.action == 'close_app':
-            return f'Closing {action.target} may result in the loss of unsaved data. Shall I proceed, sir? Say yes confirm or no cancel.'
-        return f'Shall I proceed with {action.action} for {action.target}, sir? Say yes confirm or no cancel.'
+            return f'Closing {action.target} could lose unsaved work. Say yes confirm or no cancel.'
+        return f'Confirmation required for {action.action} {action.target}. Say yes confirm or no cancel.'
 
     def execute(self, action, confirmed=False):
         with self.lock:
@@ -172,6 +172,31 @@ class ActionExecutor:
 
             return self.handlers[kind](action.target)
 
+    def handle(self, message):
+        """Handle confirmation dialogue and legacy deterministic commands."""
+        with self.lock:
+            normalized = phrase(message)
+            pending = self.pending
+            if pending is not None:
+                if normalized in CONFIRM_PHRASES:
+                    self.clear_pending()
+                    self.expired = False
+                    return self.execute(
+                        Action(pending["action"], pending["target"]), confirmed=True)
+                if normalized in CANCEL_PHRASES:
+                    self.clear_pending()
+                    self.expired = False
+                    return "Action cancelled."
+                return "Please confirm or cancel the pending action first. Say yes confirm or no cancel."
+            if self.expired:
+                self.expired = False
+                return "The confirmation expired. Please give the command again."
+            if normalized in CONFIRM_PHRASES:
+                return "There is no pending action to confirm."
+            if normalized in CANCEL_PHRASES:
+                return "There is no pending action to cancel."
+            action = parse_command(message)
+            return self.execute(action) if action is not None else None
     def execute_routine(self, actions):
         """Executes a sequence of Actions sequentially."""
         results = []

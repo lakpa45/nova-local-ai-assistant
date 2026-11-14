@@ -1,5 +1,6 @@
 """Shared voice/text pipeline: classify, extract, validate, dispatch."""
 from datetime import datetime, timedelta
+import json
 import threading
 import time
 import webbrowser
@@ -45,7 +46,7 @@ class CommandProcessor:
             # 1. Check for Routines first
             normalized = phrase(message)
             try:
-                with open('routines.json', 'r') as f:
+                with (config.BASE_DIR / 'routines.json').open(encoding='utf-8') as f:
                     routines = json.load(f)
                 for routine_name, actions_data in routines.items():
                     if routine_name.replace('_', ' ') in normalized:
@@ -104,7 +105,10 @@ class CommandProcessor:
                     'Please use a complete command with an application, topic, query, or time.')
         values = parsed.values
         if intent in {'open_app', 'close_app'}:
-            return self.executor.execute(Action(intent, values['target']))
+            target = values.get('target')
+            if not target:
+                return "I recognized the intent to open or close an application, but no target was specified."
+            return self.executor.execute(Action(intent, target))
         if intent == 'search_web':
             target = values['engine'] + ' for ' + values['query']
             return self.executor.execute(Action(intent, target))
@@ -124,8 +128,8 @@ class CommandProcessor:
         now = datetime.now()
         try:
             if 'delay' in data:
-                if not 1 <= data['delay'] <= 100000:
-                    return 'I suggest a reminder delay between 1 and 100,000 units, sir.'
+                if not 1 <= data['delay'] <= 8760:
+                    return 'I suggest a reminder delay between 1 and 8,760 hours (1 year), sir.'
                 delta = {'hours' if 'hour' in data['unit'] else 'minutes': data['delay']}
                 when = now + timedelta(**delta)
             else:

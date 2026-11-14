@@ -6,6 +6,9 @@ import json
 import os
 import queue
 import webbrowser
+import time
+import math
+import random
 from pathlib import Path
 from datetime import datetime, timedelta
 from urllib.parse import quote_plus
@@ -56,8 +59,6 @@ class NovaApp(ctk.CTk):
         self.wake_thread = None
         self.monitor_thread = None
         self.monitor_running = False
-        self.wake_stop_event = threading.Event()
-        self.wake_thread = None
 
         self.setup_database(db_path)
 
@@ -512,12 +513,16 @@ class NovaApp(ctk.CTk):
 
     def close_app(self):
         self.closing = True
+        self.monitor_running = False
         self.wake_stop_event.set()
         self.voice_manager.stop()
         sd.stop()
         self.withdraw()
         self.widget.withdraw()
-        self.finish_shutdown()
+        if self.monitor_thread:
+            self.monitor_thread.join(timeout=1.0)
+        # Removed call to non-existent finish_shutdown()
+        # If a cleanup function is needed, it should be implemented here.
 
     def update_system_stats(self):
         import psutil
@@ -536,8 +541,12 @@ class NovaApp(ctk.CTk):
                     self.post_ui(0, lambda: self.deliver_response("Pardon the interruption, sir, but I believe your system is under significant stress. CPU usage is at 90%."))
                 elif ram > 90:
                     self.post_ui(0, lambda: self.deliver_response("Sir, your system memory is nearly exhausted. I suggest closing some resource-heavy applications."))
+            except psutil.AccessDenied as e:
+                print(f"Monitor permission error: {e}")
+                time.sleep(5)
             except Exception as e:
-                print(f"Monitor error: {e}")
+                print(f"Monitor critical error: {e}")
+                time.sleep(5)
 
             time.sleep(0.1)
 
@@ -729,7 +738,7 @@ class NovaApp(ctk.CTk):
                     f"shell:AppsFolder\\{app_id}"
                 ])
 
-            return f"Certainly. Launching {app_display_name} for you, sir."
+            return f"Opening {app_display_name}."
 
         except Exception as error:
             print(f"App opening error: {error}")

@@ -58,7 +58,11 @@ def extract(message, intent):
         if inline:
             values = {'content': inline[1], 'mode': 'dictate'}
         elif from_file:
-            values = {'mode': 'file', 'path': from_file[1] or ''}
+            path_str = from_file[1] or ''
+            # Basic path validation: prevent absolute paths or parent directory traversal
+            if path_str and (path_str.startswith('/') or '..' in path_str or (len(path_str) > 2 and path_str[1:3] == ':\\')):
+                return None
+            values = {'mode': 'file', 'path': path_str}
         elif topic:
             values = {'topic': topic[1]}
         elif text.lower() not in {'learn this topic', 'learn this information', 'learn this'}:
