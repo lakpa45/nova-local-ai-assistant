@@ -1,4 +1,4 @@
-"""Run explicitly with: python train_model.py. Never trained on app startup."""
+"""Run explicitly with: python -m training.train_model. Never trained on app startup."""
 import json
 import os
 from pathlib import Path

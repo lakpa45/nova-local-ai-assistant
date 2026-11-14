@@ -29,6 +29,11 @@ class ParserTests(unittest.TestCase):
         self.assertEqual(phrase('Yes, confirm!'), 'yes confirm')
         self.assertEqual(phrase('No, cancel.'), 'no cancel')
 
+    def test_system_controls_extract_values(self):
+        self.assertEqual(extract('Set volume to 45 percent', 'set_volume').values, {'level': 45})
+        self.assertEqual(extract('Unmute the system', 'toggle_mute').values, {'state': 'off'})
+        self.assertEqual(extract('Next track', 'media_control').values, {'target': 'next'})
+
     def test_programs_cannot_be_taught(self):
         for text in ('powershell Remove-Item x', 'Open Spotify; delete x', 'python -c evil', 'import os'):
             self.assertTrue(unsafe_command(text))

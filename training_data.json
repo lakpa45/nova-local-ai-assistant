@@ -178,5 +178,36 @@
     "Random unrelated words",
     "Bananas are yellow",
     "Good morning"
+  ],
+  "set_volume": [
+    "Set volume to 30 percent",
+    "Set the volume to 50%",
+    "Change volume to 40",
+    "Adjust system volume to 80 percent",
+    "Turn volume to 25 percent",
+    "Set volume to 0",
+    "Set volume to 100",
+    "Set volume 35 percent"
+  ],
+  "toggle_mute": [
+    "Mute the computer",
+    "Mute audio",
+    "Mute the system",
+    "Turn sound off",
+    "Unmute",
+    "Unmute the system",
+    "Turn the sound on",
+    "Restore sound"
+  ],
+  "media_control": [
+    "Play music",
+    "Pause the music",
+    "Next track",
+    "Skip song",
+    "Previous track",
+    "Stop music",
+    "Play",
+    "Pause",
+    "Stop the media"
   ]
 }

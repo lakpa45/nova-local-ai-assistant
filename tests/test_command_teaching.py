@@ -6,7 +6,7 @@ from unittest.mock import Mock
 from action_registry import ActionExecutor
 from command_teaching import CommandTeacher
 from knowledge_manager import KnowledgeManager
-from train_model import load_examples
+from training.train_model import load_examples
 
 
 class TeachingTests(unittest.TestCase):

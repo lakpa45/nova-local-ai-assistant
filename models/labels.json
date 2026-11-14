@@ -6,6 +6,7 @@
   "get_weather",
   "learn_topic",
   "list_learned_topics",
+  "media_control",
   "open_app",
   "open_website",
   "recall_information",
@@ -13,5 +14,7 @@
   "remember_information",
   "search_web",
   "set_reminder",
+  "set_volume",
+  "toggle_mute",
   "unknown"
 ]

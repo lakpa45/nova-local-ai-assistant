@@ -61,6 +61,30 @@ class CommandFlowTests(unittest.TestCase):
         self.close.assert_not_called()
         self.search.assert_not_called()
 
+    def test_system_controls_are_registered_and_bounded(self):
+        self.processor.classifier = Mock()
+        with patch('nova_actions.set_system_volume', return_value='volume set') as volume:
+            self.processor.classifier.predict.return_value = {'intent': 'set_volume', 'confidence': 0.99}
+            self.assertEqual(self.processor.handle('Set volume to 45 percent'), 'volume set')
+            volume.assert_called_once_with(45.0)
+        with patch('nova_actions.toggle_system_mute', return_value='muted') as mute:
+            self.processor.classifier.predict.return_value = {'intent': 'toggle_mute', 'confidence': 0.99}
+            self.assertEqual(self.processor.handle('Mute the computer'), 'muted')
+            mute.assert_called_once_with(True)
+        with patch('nova_actions.media_control', return_value='playing') as media:
+            self.processor.classifier.predict.return_value = {'intent': 'media_control', 'confidence': 0.99}
+            self.assertEqual(self.processor.handle('Next track'), 'playing')
+            media.assert_called_once_with('next')
+
+    def test_local_interpreter_only_routes_registered_actions(self):
+        self.processor.classifier = Mock()
+        self.processor.classifier.predict.return_value = {'intent': 'unknown', 'confidence': 0.0}
+        with patch('config.ENABLE_LOCAL_LLM', True), patch(
+            'optional_llm.interpret_command',
+            return_value={'intent': 'delete_file', 'values': {'target': 'anything'}},
+        ):
+            self.assertIn('safely map', self.processor.handle('Delete my files'))
+
     def test_misclassified_confirmation_cannot_confirm(self):
         self.processor.handle('Close WhatsApp')
         self.processor.classifier = Mock()
@@ -69,7 +93,7 @@ class CommandFlowTests(unittest.TestCase):
         self.close.assert_not_called()
 
     def test_manual_retraining_is_confirmed_and_never_shell(self):
-        with patch('train_model.train', return_value={'examples': 150}) as train, patch.object(self.processor.classifier, 'reload'):
+        with patch('training.train_model.train', return_value={'examples': 150}) as train, patch.object(self.processor.classifier, 'reload'):
             self.processor.handle('retrain command model')
             train.assert_not_called()
             self.assertIn('150 examples', self.processor.handle('confirm'))

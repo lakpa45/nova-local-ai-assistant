@@ -5,9 +5,14 @@ SUPPORTED_INTENTS = frozenset({
     'open_app', 'close_app', 'open_website', 'search_web', 'set_reminder',
     'get_time', 'get_weather', 'remember_information', 'recall_information',
     'learn_topic', 'forget_topic', 'list_learned_topics', 'confirm_action',
-    'reject_action', 'unknown',
+    'reject_action', 'unknown', 'set_volume', 'toggle_mute', 'media_control',
+    'open_folder', 'open_camera', 'save_memory', 'forget_memory',
+    'show_memories', 'show_reminders', 'show_time',
 })
-TEACHABLE_INTENTS = SUPPORTED_INTENTS - {'confirm_action', 'reject_action', 'unknown'}
+TEACHABLE_INTENTS = SUPPORTED_INTENTS - {
+    'confirm_action', 'reject_action', 'unknown', 'open_folder', 'open_camera',
+    'save_memory', 'forget_memory', 'show_memories', 'show_reminders', 'show_time',
+}
 
 
 def extend_registry(executor, handlers, prompts=None):

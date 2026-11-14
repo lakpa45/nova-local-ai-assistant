@@ -42,6 +42,24 @@ def extract(message, intent):
         if not found:
             return None
         values = {'engine': (found[1] or 'google').lower(), 'query': found[2]}
+    elif intent == 'set_volume':
+        found = match(r'(?:set|change|adjust|turn)\s+(?:the\s+)?(?:system\s+)?volume(?:\s+to)?\s+(\d{1,3})\s*(?:percent|%)?', text)
+        if not found:
+            return None
+        values = {'level': int(found[1])}
+    elif intent == 'toggle_mute':
+        if re.fullmatch(r'(?:unmute(?: the)?(?: system| computer| audio)?|turn (?:the )?(?:sound|volume) on|restore sound)', text, re.I):
+            values = {'state': 'off'}
+        elif re.fullmatch(r'(?:mute|silence)(?: the)?(?: system| computer| audio)?|turn (?:the )?(?:sound|volume) off', text, re.I):
+            values = {'state': 'on'}
+        else:
+            return None
+    elif intent == 'media_control':
+        found = match(r'(?:please\s+)?(play|pause|stop|next|skip|previous|prev)(?:\s+(?:the\s+)?(?:music|media|song|track))?', text)
+        if not found:
+            return None
+        target = {'skip': 'next', 'prev': 'previous'}.get(found[1].lower(), found[1].lower())
+        values = {'target': target}
     elif intent == 'set_reminder':
         relative = match(r'remind me in (\d+) (minutes?|hours?) to (.+)', text)
         absolute = match(r'(?:remind me|set a reminder) to (.+) at (\d{1,2}(?::\d{2})?\s*(?:AM|PM))', text)

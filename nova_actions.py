@@ -3,6 +3,7 @@
 Model replies and personal memories are never inputs to this executor.
 """
 from dataclasses import dataclass
+import math
 import threading
 import time
 from command_parser import phrase
@@ -25,10 +26,9 @@ def set_system_volume(level):
         interface = devices.Activate(IAudioEndpointVolume._iid_, CLSCTX_ALL, None)
         volume = cast(interface, POINTER(IAudioEndpointVolume))
 
-        # pycaw uses a logarithmic scale (-65.25 to 0.0)
-        # Convert 0-100 to the correct scale
-        import numpy as np
-        volume_level = np.log10(max(level / 100, 0.0001)) / 20.0
+        level = float(level)
+        if not math.isfinite(level) or not 0 <= level <= 100:
+            return "Volume must be between 0 and 100 percent."
         volume.SetMasterVolumeLevelScalar(level / 100, None)
         return f"Volume set to {level} percent, sir."
     except Exception as e:
@@ -164,10 +164,21 @@ class ActionExecutor:
 
             # OS Control Handlers
             if kind == 'set_volume':
-                return set_system_volume(float(action.target))
+                try:
+                    level = float(action.target)
+                except (TypeError, ValueError):
+                    return 'Give a volume from 0 to 100 percent.'
+                if not math.isfinite(level) or not 0 <= level <= 100:
+                    return 'Give a volume from 0 to 100 percent.'
+                return set_system_volume(level)
             if kind == 'toggle_mute':
-                return toggle_system_mute(action.target.lower() == 'on')
+                state = str(action.target).lower()
+                if state not in {'on', 'off'}:
+                    return 'Choose mute or unmute.'
+                return toggle_system_mute(state == 'on')
             if kind == 'media_control':
+                if str(action.target).lower() not in {'play', 'pause', 'next', 'previous', 'stop'}:
+                    return 'Choose play, pause, next, previous, or stop.'
                 return media_control(action.target)
 
             return self.handlers[kind](action.target)

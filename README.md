@@ -11,7 +11,7 @@ classifier. Ollama is **not required** for startup or commands.
 python -m venv venv
 
 .\venv\Scripts\python.exe -m pip install -r requirements.txt
-.\venv\Scripts\python.exe train_model.py
+.\venv\Scripts\python.exe -m training.train_model
 .\venv\Scripts\python.exe -m pytest
 .\venv\Scripts\python.exe app.py
 ```
@@ -34,6 +34,7 @@ For an isolated startup check (in-memory database, no commands executed):
 - `Search Google for Python tutorials`, `Search YouTube for music`
 - `Remind me in 5 minutes to stretch`, `Remind me to study at 8 PM`
 - `What time is it?`, `Show reminders`, `Weather in Delhi`
+- `Set volume to 40 percent`, `Mute audio`, `Play music`, `Next track`
 - `Remember that I like tea`, `Show my memories`, `Forget that I like tea`
 - `Learn this: Python is a programming language` (then supply a topic name)
 - `Learn about neural networks` (then choose `dictate`, `file`, or `online`)
@@ -52,7 +53,7 @@ When NOVA does not recognize a phrase, it offers command teaching. Accept,
 choose an existing intent from the displayed list, and explicitly confirm the
 phrase/intent pair. This does not execute the phrase or retrain immediately.
 At least two confirmed examples for an intent are required before taught data
-is included by `train_model.py` or the confirmed `retrain command model` action.
+is included by `training/train_model.py` or the confirmed `retrain command model` action.
 If a learned phrase omits an extractable app name, NOVA asks which app to use.
 
 Topic learning stores information, not executable shortcuts or training text.
@@ -69,7 +70,7 @@ into a second `nova/` directory:
 
 - `app.py`: existing GUI, floating widget, voice, reminders, and memories.
 - `voice_manager.py`: microphone ownership and background-worker lifecycle.
-- `intent_classifier.py`, `train_model.py`, `training_data.json`: feed-forward
+- `intent_classifier.py`, `training/train_model.py`, `training_data.json`: feed-forward
   network, reproducible explicit training, and seed examples.
 - `command_parser.py`, `command_processor.py`: deterministic value extraction
   and the shared text/voice pipeline.
@@ -112,9 +113,14 @@ NOVA does not synthesize live weather readings. Approved websites are listed
 in `command_processor.WEBSITES`; app closing aliases remain in
 `nova_processes.PROCESS_ALIASES`.
 
-For optional general chat, install `ollama`, run a local Ollama service with the
-configured model, and set `ENABLE_LOCAL_LLM = True` in `config.py`. This is off
-by default. Replies are only displayed/spoken, never sent to the action registry.
+For optional general chat and flexible command phrasing, install the Ollama
+Python client (`python -m pip install ollama`), run a local Ollama service with
+the configured model, and set `ENABLE_LOCAL_LLM = True` in `config.py`. This is off
+by default. With it enabled, NOVA also asks the local model to map flexible
+phrasing to one registered action using structured JSON output. It cannot create
+actions or execute shell commands; unsupported requests stay unsupported.
+General chat replies are only displayed or spoken, never sent to the action
+registry.
 
 Automated tests mock transcription, TTS, web opening, and process termination;
 they do not close real applications. Test actual voice recognition and audio
