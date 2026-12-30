@@ -1,6 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor
 import sqlite3
-import threading
 import unittest
 from knowledge_manager import KnowledgeManager
 

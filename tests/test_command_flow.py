@@ -133,7 +133,7 @@ class NoOllamaTests(unittest.TestCase):
                 n.widget.withdraw()
                 n.update()
                 self.assertIn('current time', n.handle_command('What time is it?'))
-                with patch.object(n, 'open_installed_app', return_value='Opening Spotify.'):
+                with patch('open_resolver.find_app_executable', return_value=None), patch.object(n, 'open_installed_app', return_value='Opening Spotify.'):
                     self.assertEqual(n.handle_command('Open Spotify'), 'Opening Spotify.')
                 self.assertIn('command assistant', n.handle_command('A completely unknown sentence'))
                 self.assertEqual(n.handle_command('cancel'), 'Action cancelled.')

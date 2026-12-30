@@ -3,7 +3,7 @@ import sqlite3
 import tempfile
 import unittest
 from unittest.mock import patch
-from nova_actions import ActionExecutor, Action
+from nova_actions import ActionExecutor
 from knowledge_manager import KnowledgeManager
 from topic_learning import TopicLearning, read_text_file
 

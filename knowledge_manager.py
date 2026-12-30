@@ -1,6 +1,5 @@
 """Thread-safe data storage; learned text is never interpreted as code."""
 import re
-import sqlite3
 import threading
 from database import migrate
 from command_parser import unsafe_command

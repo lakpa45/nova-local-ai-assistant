@@ -22,6 +22,13 @@ class ActionTests(unittest.TestCase):
         self.assertEqual(parse_command('Open Spotify'), Action('open_app', 'Spotify'))
         self.assertEqual(parse_command(' launch Visual Studio Code '), Action('open_app', 'Visual Studio Code'))
 
+    def test_memory_report_commands_are_parsed_deterministically(self):
+        for command in ('check memory usage', 'show high memory usage',
+                        'which app is using the most memory', 'report memory usage',
+                        'NOVA, check memory usage'):
+            with self.subTest(command=command):
+                self.assertEqual(parse_command(command), Action('memory_report', ''))
+
     def test_registered_automatic_action(self):
         handler = Mock(return_value='opened')
         executor = ActionExecutor({'auto_approve': ['open_app']}, {'open_app': handler})
@@ -73,6 +80,10 @@ class RuntimeTests(unittest.TestCase):
         n.ui_queue = queue.Queue()
         n.db_lock = threading.Lock()
         n.speech_lock = threading.Lock()
+        n.tts_engine_lock = threading.Lock()
+        n.active_tts_engine = None
+        n.active_response_event = None
+        n.active_speech_event = None
         n.voice_manager = app.VoiceManager()
         n.wake_stop_event = threading.Event()
         n.wake_thread = None
@@ -86,6 +97,8 @@ class RuntimeTests(unittest.TestCase):
             {'open_app': n.handle_open_command, **{kind: n.handle_builtin_command for kind in
              ('save_memory', 'show_memories', 'create_reminder', 'show_reminders', 'show_time', 'forget_memory')}})
         n.command_processor = app.CommandProcessor(n, n.knowledge)
+        n.stop_button = Mock()
+        n.voice_preview = Mock()
         for name in ('set_status', 'set_buttons_state', 'add_message', 'show_chat'):
             setattr(n, name, Mock())
 
@@ -143,14 +156,33 @@ class RuntimeTests(unittest.TestCase):
             n.handle_voice_text('Open Spotify')
             voice_call = worker.call_args
         self.assertEqual(text_call.kwargs['target'], n.get_nova_response)
-        self.assertEqual(text_call, voice_call)
+        self.assertEqual(text_call.kwargs['target'], voice_call.kwargs['target'])
+        self.assertEqual(text_call.kwargs['args'][0], voice_call.kwargs['args'][0])
+        self.assertNotEqual(text_call.kwargs['args'][1], voice_call.kwargs['args'][1])
         with patch.object(n, 'handle_command', return_value='opened') as parser, patch.object(n, 'deliver_response'):
             n.get_nova_response('Open Spotify')
             parser.assert_called_once_with('Open Spotify')
 
+    def test_stop_response_cancels_late_output_and_speech(self):
+        n = self.nova
+        cancellation = threading.Event()
+        engine = Mock()
+        n.active_response_event = cancellation
+        n.active_speech_event = cancellation
+        n.active_tts_engine = engine
+        n.busy = True
+        with patch('app.sd.stop') as audio_stop, patch.object(n, 'start_wake_listener') as restart:
+            n.stop_response()
+        self.assertTrue(cancellation.is_set())
+        audio_stop.assert_called_once()
+        engine.stop.assert_called_once()
+        self.assertFalse(n.busy)
+        n.add_message.assert_called_once_with('NOVA: Response stopped.\n\n')
+        restart.assert_called_once()
+
     def test_installed_app_preserves_full_target_without_shell(self):
         n = self.nova
-        with patch.object(n, 'get_installed_apps', return_value=[{'Name': 'Visual Studio Code', 'AppID': 'vscode-id'}]), patch('app.subprocess.Popen') as launch:
+        with patch('open_resolver.find_app_executable', return_value=None), patch.object(n, 'get_installed_apps', return_value=[{'Name': 'Visual Studio Code', 'AppID': 'vscode-id'}]), patch('app.subprocess.Popen') as launch:
             self.assertEqual(n.handle_command('Open Visual Studio Code'), 'Opening Visual Studio Code.')
             launch.assert_called_once_with(['explorer.exe', 'shell:AppsFolder\\vscode-id'])
 
@@ -178,12 +210,28 @@ class RuntimeTests(unittest.TestCase):
         n.add_message.assert_called_once_with('NOVA: Voice error: voice unavailable\n\n')
 
     def test_voice_input_dispatches_complete_transcription(self):
+        import numpy as np
+        from unittest.mock import MagicMock
         n = self.nova
         n.whisper_model = Mock()
         n.whisper_model.transcribe.return_value = ([Mock(text='Open Visual Studio Code')], None)
-        with patch('app.sd.rec'), patch('app.sd.wait'), patch('app.write'), patch.object(n, 'handle_voice_text') as handle:
+        stream = MagicMock()
+        speech_chunk = np.full((1600, 1), 1000, dtype=np.int16)
+        silent_chunk = np.zeros((1600, 1), dtype=np.int16)
+        reads = [(speech_chunk, False)] + [(silent_chunk, False)] * 25
+        stream.__enter__.return_value.read.side_effect = reads
+        with patch('app.Model') as model, \
+             patch('app.KaldiRecognizer') as recognizer, \
+             patch('app.sd.InputStream', return_value=stream), \
+             patch.object(n, 'handle_voice_text') as handle:
+            recognizer.return_value.AcceptWaveform.return_value = True
+            recognizer.return_value.Result.return_value = '{"text": "Open Visual Studio Code"}'
             n.record_and_transcribe()
             self.flush()
+            model.assert_called_once_with(app.VOSK_MODEL_PATH)
+            audio_arg = n.whisper_model.transcribe.call_args.args[0]
+            self.assertEqual(audio_arg.dtype, np.float32)
+            self.assertEqual(audio_arg.ndim, 1)
             handle.assert_called_once_with('Open Visual Studio Code')
 
     def test_speech_output_and_restart_even_after_failure(self):

@@ -9,7 +9,8 @@
     "create_reminder",
     "save_memory",
     "show_memories",
-    "show_reminders"
+    "show_reminders",
+    "close_app"
   ],
   "require_confirmation": [
     "forget_memory",

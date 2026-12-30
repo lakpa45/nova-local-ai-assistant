@@ -1,6 +1,6 @@
 """Topic-learning dialogue and bounded, non-executable text ingestion."""
+import network_status
 from pathlib import Path
-import re
 import time
 from urllib.parse import urlparse
 from urllib.request import HTTPRedirectHandler, Request, build_opener
@@ -44,6 +44,8 @@ def read_approved_source(name):
     url = config.APPROVED_ONLINE_SOURCES.get(name)
     if not url or urlparse(url).scheme != 'https':
         raise ValueError('Choose a configured approved HTTPS source.')
+    if network_status.is_offline():
+        raise ValueError(network_status.OFFLINE_MESSAGE)
     request = Request(url, headers={'User-Agent': 'NOVA/1.0'})
     with build_opener(NoRedirect()).open(request, timeout=10) as response:
         if response.headers.get_content_type() not in {'text/plain', 'text/markdown', 'text/csv'}:

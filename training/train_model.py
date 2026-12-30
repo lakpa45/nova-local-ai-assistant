@@ -24,6 +24,15 @@ def load_examples(data_path=config.TRAINING_DATA, db_path=config.DATABASE_PATH):
                     ORDER BY example_id''').fetchall()
                 # A database record cannot add a new executable intent.
                 examples.extend((phrase, intent) for phrase, intent in rows if intent in data)
+            daily_exists = db.execute(
+                "SELECT 1 FROM sqlite_master WHERE name='daily_training_examples'"
+            ).fetchone()
+            if daily_exists:
+                daily_rows = db.execute(
+                    'SELECT phrase, intent FROM daily_training_examples ORDER BY example_id'
+                ).fetchall()
+                # Daily-use phrases also can never register an intent outside training_data.json.
+                examples.extend((phrase, intent) for phrase, intent in daily_rows if intent in data)
     return examples
 
 

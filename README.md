@@ -35,12 +35,41 @@ For an isolated startup check (in-memory database, no commands executed):
 - `Remind me in 5 minutes to stretch`, `Remind me to study at 8 PM`
 - `What time is it?`, `Show reminders`, `Weather in Delhi`
 - `Set volume to 40 percent`, `Mute audio`, `Play music`, `Next track`
+- `Check memory usage`, `Show high memory usage`, `Which app is using the most memory`
 - `Remember that I like tea`, `Show my memories`, `Forget that I like tea`
 - `Learn this: Python is a programming language` (then supply a topic name)
 - `Learn about neural networks` (then choose `dictate`, `file`, or `online`)
 - `Learn from file` (then supply a topic name and local text-file path)
 - `What do you know about neural networks?`, `List learned topics`, `Forget neural networks`
 - `Retrain command model` (requires confirmation)
+
+## Browser research and screenshots
+
+NOVA uses Playwright's Firefox build by default. Install it after installing
+the Python requirements
+
+```powershell
+.\venv\Scripts\python.exe -m playwright install firefox
+```
+
+To use installed Microsoft Edge instead, set `NOVA_BROWSER_ENGINE = "chromium"`
+and `NOVA_BROWSER_CHANNEL = "msedge"` in `config.py`.
+
+Try these commands in chat or by voice
+
+- `Browse to wikipedia`
+- `Screenshot this page`
+- `Screenshot example.com`
+- `Take a full-page screenshot of wikipedia`
+- `Summarize website example.com`
+- `Research Python updates`
+- `Close browser`
+
+NOVA opens its own visible Firefox window. Screenshots are saved as PNG files
+in `screenshots/`. A screenshot without an address captures NOVA's current
+browser page. Research returns search result titles, links and snippets.
+Page summaries use the local Ollama model when available and otherwise show
+an excerpt. Browser settings are in `config.py`.
 
 Sensitive actions and learning previews require `yes confirm`, `confirm`, or
 `continue`. Cancel with `no cancel`, `cancel`, or `stop`. Punctuation such as
@@ -69,6 +98,7 @@ The existing flat project layout is retained rather than moving working code
 into a second `nova/` directory:
 
 - `app.py`: existing GUI, floating widget, voice, reminders, and memories.
+- `memory_monitor.py`: read-only system and per-process memory report.
 - `voice_manager.py`: microphone ownership and background-worker lifecycle.
 - `intent_classifier.py`, `training/train_model.py`, `training_data.json`: feed-forward
   network, reproducible explicit training, and seed examples.
@@ -102,6 +132,11 @@ Closing uses exact approved process aliases, `psutil.process_iter()` and
 NOVA's runtime tree/hosts, Python, and assistant dependencies are protected.
 On Windows, `terminate()` is not guaranteed to offer a save dialog: save your
 work before confirming. An editor hosting NOVA may be refused for this reason.
+
+Memory reports are read-only snapshots from the operating system. NOVA lists
+the highest-memory processes, labels processes associated with Windows services
+when available, and highlights those using at least 512 MiB or 5% of installed
+RAM (whichever is larger). The report is on demand and does not stop processes.
 
 ## Limitations and optional chat
 

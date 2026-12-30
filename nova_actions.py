@@ -8,41 +8,41 @@ import threading
 import time
 from command_parser import phrase
 import pyautogui
+pyautogui.PAUSE = 0.0
 from ctypes import cast, POINTER
 from comtypes import CLSCTX_ALL
 from pycaw.pycaw import AudioUtilities, IAudioEndpointVolume
 
-# Define the Action structure
-@dataclass(frozen=True)
-class Action:
-    action: str
-    target: str = ""
+def _get_volume_interface():
+    """Return the system endpoint volume interface across pycaw versions."""
+    devices = AudioUtilities.GetSpeakers()
+    if hasattr(devices, 'EndpointVolume'):
+        return devices.EndpointVolume
+    interface = devices.Activate(IAudioEndpointVolume._iid_, CLSCTX_ALL, None)
+    return cast(interface, POINTER(IAudioEndpointVolume))
+
 
 # Global volume control
 def set_system_volume(level):
     """Sets the system master volume (0 to 100)."""
     try:
-        devices = AudioUtilities.GetSpeakers()
-        interface = devices.Activate(IAudioEndpointVolume._iid_, CLSCTX_ALL, None)
-        volume = cast(interface, POINTER(IAudioEndpointVolume))
-
         level = float(level)
         if not math.isfinite(level) or not 0 <= level <= 100:
             return "Volume must be between 0 and 100 percent."
+        volume = _get_volume_interface()
         volume.SetMasterVolumeLevelScalar(level / 100, None)
-        return f"Volume set to {level} percent, sir."
+        label = int(level) if level.is_integer() else level
+        return f"Volume set to {label}%."
     except Exception as e:
         return f"I encountered an error adjusting the volume: {e}"
 
 def toggle_system_mute(mute=False):
     """Toggles the system mute status."""
     try:
-        devices = AudioUtilities.GetSpeakers()
-        interface = devices.Activate(IAudioEndpointVolume._iid_, CLSCTX_ALL, None)
-        volume = cast(interface, POINTER(IAudioEndpointVolume))
+        volume = _get_volume_interface()
         volume.SetMute(mute, None)
         status = "muted" if mute else "unmuted"
-        return f"System {status}, sir."
+        return f"System {status}."
     except Exception as e:
         return f"Error toggling mute: {e}"
 
@@ -58,10 +58,9 @@ def media_control(command):
     key = commands.get(command.lower())
     if key:
         pyautogui.press(key)
-        return f"Executing {command} command, sir."
-    return "I'm afraid I don't recognize that media command, sir."
+        return f"Executed {command.lower()} command."
+    return "I don't recognize that media command."
 
-# ... rest of the file ...
 
 
 COMMAND_ACTIONS = {'search': 'search_web', 'close': 'close_app', 'quit': 'close_app'}
@@ -94,6 +93,19 @@ def parse_command(message):
     if verb in COMMAND_ACTIONS:
         return Action(COMMAND_ACTIONS[verb], target)
     lower = message.lower()
+    memory_commands = {
+        'check memory', 'check memory usage', 'check the memory usage',
+        'show memory usage', 'show high memory usage', 'show top memory usage',
+        'which app is using the most memory', 'which application is using the most memory',
+        'which process is using the most memory', 'which services are using the most memory',
+        'which app or service is using the most memory',
+        'what is using the most memory', 'report memory usage',
+    }
+    memory_text = phrase(message)
+    if memory_text.startswith('nova '):
+        memory_text = memory_text[5:]
+    if memory_text in {phrase(command) for command in memory_commands}:
+        return Action('memory_report', '')
     for prefix, kind in (("remember that ", "save_memory"), ("forget that ", "forget_memory"),
                          ("remind me in ", "create_reminder")):
         if lower.startswith(prefix):
@@ -148,9 +160,11 @@ class ActionExecutor:
             kind = action.action
             if kind in self.policy.get("blocked", []) or kind not in self.handlers:
                 return f"Action rejected: {kind}."
+            if kind == "close_app" and not action.target:
+                return "Please tell me which application to close."
             sensitive = (kind in self.policy.get("require_confirmation", [])
                          or kind in self.policy.get("confirmation_required", [])
-                         or kind in {'close_app', 'forget_topic', 'forget_memory',
+                         or kind in {'forget_topic', 'forget_memory',
                                      'save_topic', 'save_command_example', 'retrain_model'})
             if not sensitive and kind not in self.policy.get("auto_approve", []):
                 return f"Action rejected: {kind}."

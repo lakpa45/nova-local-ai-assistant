@@ -3,6 +3,8 @@ import os
 import psutil
 
 PROCESS_ALIASES = {
+    'camera': ['windowscamera'],
+    'windows camera': ['windowscamera'],
     'whatsapp': ['whatsapp'],
     'spotify': ['spotify'],
     'discord': ['discord'],
@@ -36,7 +38,7 @@ def is_protected(name):
 
 
 def close_application(target):
-    """Called only by the confirmed action handler; never escalate or force-kill."""
+    """Close a registered application through the action handler."""
     key = ' '.join(target.casefold().split())
     if is_protected(process_name(key)):
         return f'Cannot close protected application: {target}.'
